@@ -1,3 +1,8 @@
+/* =========================================
+   VANTAGE INSTITUTE
+   DATABASE CONNECTION
+   ========================================= */
+
 const SUPABASE_URL = "https://sbaipjpucntrvwgedcwd.supabase.co";
 
 const SUPABASE_KEY = "sb_publishable_YxsyfU_9CCYeKBrajIuT7Q_xlNKQreZ";
@@ -8,6 +13,11 @@ const supabaseClient = window.supabase.createClient(
 );
 
 console.log("VANTAGE DATABASE CLIENT INITIALIZED");
+
+
+/* =========================================
+   PLAYER SESSION
+   ========================================= */
 
 let currentPlayer = null;
 
@@ -37,7 +47,9 @@ async function initializePlayer() {
 
         }
 
-        currentPlayer = user.id;
+        if (!user) {
+            throw new Error("PLAYER SESSION NOT AVAILABLE");
+        }
 
         const playerName =
             "PLAYER_" + user.id.substring(0, 8).toUpperCase();
@@ -46,7 +58,7 @@ async function initializePlayer() {
             await supabaseClient
                 .from("players")
                 .upsert({
-                    id: currentPlayer,
+                    id: user.id,
                     player_name: playerName,
                     last_seen: new Date().toISOString()
                 });
@@ -55,23 +67,45 @@ async function initializePlayer() {
             throw playerError;
         }
 
+        currentPlayer = user.id;
+
         console.log("PLAYER AUTHENTICATED:", playerName);
         console.log("PLAYER ID:", currentPlayer);
+
+        return currentPlayer;
 
     } catch (error) {
 
         console.error("VANTAGE DATABASE ERROR:", error);
 
+        return null;
+
     }
 
 }
 
-initializePlayer();
+
+/* =========================================
+   INITIALIZATION
+   ========================================= */
+
+const playerReady = initializePlayer();
+
+
+/* =========================================
+   ACTIVITY TRACKING
+   ========================================= */
 
 async function sendActivityLog(type, detail) {
 
-    if (!currentPlayer) {
+    const playerId = await playerReady;
+
+    if (!playerId) {
+
+        console.warn("ACTIVITY LOG SKIPPED: NO PLAYER SESSION");
+
         return;
+
     }
 
     try {
@@ -79,39 +113,7 @@ async function sendActivityLog(type, detail) {
         const { error } = await supabaseClient
             .from("activity_logs")
             .insert({
-                player_id: currentPlayer,
-                event_type: type,
-                event_detail: detail
-            });
-
-        if (error) {
-            throw error;
-        }
-
-        console.log("ONLINE LOG SAVED:", type);
-
-    } catch (error) {
-
-        console.error("ONLINE LOG ERROR:", error);
-
-    }
-
-}
-
-initializePlayer();
-
-async function sendActivityLog(type, detail) {
-
-    if (!currentPlayer) {
-        return;
-    }
-
-    try {
-
-        const { error } = await supabaseClient
-            .from("activity_logs")
-            .insert({
-                player_id: currentPlayer,
+                player_id: playerId,
                 event_type: type,
                 event_detail: detail
             });
